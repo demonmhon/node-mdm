@@ -62,11 +62,17 @@
   "jest": {
     "preset": "ts-jest",
     "testEnvironment": "node",
+    "modulePathIgnorePatterns": [
+      "<rootDir>/dist/"
+    ],
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "collectCoverageFrom": [
-      "!**/node_modules/**"
+      "src/**/*.ts",
+      "!src/**/*.test.ts",
+      "!**/node_modules/**",
+      "!**/dist/**"
     ],
     "coverageReporters": [
       "clover",
