@@ -5,13 +5,13 @@
     "node": ">=18.0.0"
   },
   "description": "RESTful API for Master Data Management using Express.js",
-  "main": "index.js",
+  "main": "dist/src/index.js",
   "scripts": {
     "test": "cross-env NODE_ENV=test jest --coverage --coverageReporters=\"text-summary\"",
     "test:watch": "cross-env NODE_ENV=test jest --watch",
-    "start": "cross-env NODE_ENV=production pm2 ./dist/index.js",
-    "start:docker": "docker run -d -p 3301:3301 express-4x-api-starter",
-    "build": "npx tsc",
+    "start": "cross-env NODE_ENV=production node ./dist/src/index.js",
+    "start:docker": "docker run -d -p 3000:3000 node-mdm",
+    "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && node scripts/rewrite-aliases.js",
     "dev": "cross-env NODE_ENV=development nodemon",
     "lint": "eslint -c .eslintrc ./src",
     "lint:fix": "eslint -c .eslintrc ./src --fix",
