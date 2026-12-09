@@ -6,26 +6,26 @@
 
 ## P0 — Immediate Bugs & Runtime Issues
 
-- [ ] **Fix Express 4 async error handling**
+- [x] **Fix Express 4 async error handling**
   - **Context**: Express 4 (`^4.18.2`) does not automatically forward rejected promises from `async` route handlers to error middleware, causing unhandled promise rejections and hanging requests.
   - **Affected files**:
     - `src/routes/v1/controllers/data-controller.ts` (`getById` throws `BadRequest` / `ResourceNotfound` without `try/catch` + `next(err)`).
     - `src/routes/v1/controllers/manage-controller.ts` (`getAllCollectionById` lacks error forwarding and returns `200 { total: 0, data: [] }` instead of `404` when not found).
   - **Suggestion**: Introduce an `asyncHandler` utility wrapper for all async controllers (or upgrade to Express 5).
 
-- [ ] **Fix middleware registration order**
+- [x] **Fix middleware registration order**
   - **Context**: `src/app.ts` registers `errorsMiddleware()` *before* `errorNotFoundMiddleware()`.
   - **Suggestion**: Register `errorNotFoundMiddleware()` *before* `errorsMiddleware()` so 404s flow cleanly ahead of centralized error handling.
 
-- [ ] **Map PostgreSQL errors & avoid leaking internal error details**
+- [x] **Map PostgreSQL errors & avoid leaking internal error details**
   - **Context**: In `src/middlewares/errors.ts`, unhandled errors fall through to `500` and return raw `err.message`. Inserting a duplicate collection `key` (`pg` code `23505`) returns a `500` instead of `409 Conflict`.
   - **Suggestion**: Add a `Conflict` custom error, map Postgres error codes (`23505`, `23503`, `22P02`) cleanly, and return a generic message on `500` in production while logging the full stack trace via Winston.
 
-- [ ] **Fix TypeScript `@/*` path aliases in production builds**
+- [x] **Fix TypeScript `@/*` path aliases in production builds**
   - **Context**: `tsconfig.json` defines `"@/*": ["src/*"]`, but `npm run build` runs plain `npx tsc`, which does not rewrite path aliases in `dist/`. Running compiled JS fails with `MODULE_NOT_FOUND`.
   - **Suggestion**: Add `tsc-alias` to the build script (`tsc && tsc-alias`) or register `tsconfig-paths/register` at runtime.
 
-- [ ] **Fix Docker, Docker Compose, and README mismatches**
+- [x] **Fix Docker, Docker Compose, and README mismatches**
   - `docker-compose.yml`: Add a PostgreSQL `healthcheck` and update `migrate.depends_on` to `condition: service_healthy` so Flyway doesn't fail racing DB startup.
   - `Dockerfile`: Align Node versions across builder (`node:22-slim`) and runtime (`keymetrics/pm2:18-alpine`), use `pnpm` (matching `pnpm-lock.yaml`) instead of `npm ci`, and stop copying `src/` into the runtime image.
   - `README.md`: Fix `npm run start:dev` → `pnpm dev` / `npm run dev` and align documented port (`3300`) with default `PORT` (`3000` in `src/config/index.ts`).
