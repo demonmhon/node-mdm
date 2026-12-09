@@ -1,22 +1,32 @@
-# State 1: Build Typescript
-FROM node:22-slim AS builder
+# Stage 1: Build TypeScript
+FROM node:22-alpine AS builder
 
 WORKDIR /usr/app
 
-COPY package*.json .
-RUN npm ci
-COPY . .
-RUN npm run build
+RUN corepack enable
 
-# Stage 2: Run with PM2
-FROM keymetrics/pm2:18-alpine
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 
-COPY src src/
-COPY package.json .
-COPY pm2.json .
-COPY --from=builder /usr/app/dist .
-RUN npm install --production
+COPY tsconfig.json tsconfig.build.json ./
+COPY scripts ./scripts
+COPY src ./src
+RUN pnpm run build
+
+# Stage 2: Production runtime
+FROM node:22-alpine AS runner
+
+WORKDIR /usr/app
+
+ENV NODE_ENV=production
+
+RUN corepack enable
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --prod --frozen-lockfile
+
+COPY --from=builder /usr/app/dist ./dist
 
 EXPOSE 3000
 
-CMD ["pm2-runtime", "start", "pm2.json"]
+CMD ["node", "dist/src/index.js"]
