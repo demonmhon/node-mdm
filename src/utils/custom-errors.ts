@@ -11,3 +11,10 @@ export class BadRequest extends Error {
     this.name = 'BadRequest';
   }
 }
+
+export class Conflict extends Error {
+  constructor(message?: string) {
+    super(message);
+    this.name = 'Conflict';
+  }
+}

@@ -90,3 +90,54 @@ describe('Async error handling', () => {
     });
   });
 });
+
+describe('Database & internal error mapping', () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalNodeEnv;
+  });
+
+  it('maps Postgres unique violation (23505) to 409 Conflict', async () => {
+    const pgError = Object.assign(new Error('duplicate key value'), {
+      code: '23505',
+    });
+    mockedCollectionService.createCollection.mockRejectedValueOnce(pgError);
+
+    const res = await request(expressApp)
+      .post('/v1/manage/collections')
+      .send({ name: 'Car Brands', path: 'car-brands' });
+
+    expect(res.statusCode).toEqual(409);
+    expect(res.body.code).toEqual(409);
+    expect(res.body.errors).toContain('Resource already exists');
+  });
+
+  it('maps Postgres invalid input syntax (22P02) to 400 Bad Request', async () => {
+    const pgError = Object.assign(new Error('invalid input syntax'), {
+      code: '22P02',
+    });
+    mockedCollectionService.getCollectionByKey.mockRejectedValueOnce(pgError);
+
+    const res = await request(expressApp).get('/v1/data/bad-input').send();
+
+    expect(res.statusCode).toEqual(400);
+    expect(res.body.errors).toContain('Invalid input syntax');
+  });
+
+  it('hides raw internal error messages on 500 in production', async () => {
+    process.env.NODE_ENV = 'production';
+    mockedCollectionService.getCollectionByKey.mockRejectedValueOnce(
+      new Error('sensitive db connection string')
+    );
+
+    const res = await request(expressApp).get('/v1/data/car-brands').send();
+
+    expect(res.statusCode).toEqual(500);
+    expect(res.body.message).toEqual('Internal server error');
+  });
+});
