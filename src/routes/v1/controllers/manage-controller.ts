@@ -1,5 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
-import { BadRequest } from '@/utils/custom-errors';
+import { Request, Response } from 'express';
+import { BadRequest, ResourceNotfound } from '@/utils/custom-errors';
+import { asyncHandler } from '@/utils/async-handler';
 import {
   createCollection,
   getCollectionByKey,
@@ -12,16 +13,19 @@ export const getAllCollections = (req: Request, res: Response) => {
   });
 };
 
-export const getAllCollectionById = async (req: Request, res: Response) => {
-  const rows = await getCollectionByKey(req.params.id);
-  if (rows) {
-    return res.send(rows);
+export const getAllCollectionById = asyncHandler(
+  async (req: Request, res: Response) => {
+    const id = req.params.id;
+    if (!id) {
+      throw new BadRequest('Collection id is required');
+    }
+    const collection = await getCollectionByKey(id);
+    if (!collection) {
+      throw new ResourceNotfound(`Collection ${id} not found`);
+    }
+    return res.send(collection);
   }
-  return res.send({
-    total: 0,
-    data: [],
-  });
-};
+);
 
 export const patchCollection = (req: Request, res: Response) => {
   return res.send({
@@ -34,12 +38,8 @@ export const deleteCollection = (req: Request, res: Response) => {
   return res.status(204).send();
 };
 
-export const postCollection = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+export const postCollection = asyncHandler(
+  async (req: Request, res: Response) => {
     const { name, description } = req.body;
     if (!name) {
       throw new BadRequest('Required fields missing');
@@ -56,10 +56,8 @@ export const postCollection = async (
       message: 'Collection created successfully',
       data: result,
     });
-  } catch (error) {
-    next(error);
   }
-};
+);
 
 export default {
   getAllCollections,

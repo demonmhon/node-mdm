@@ -2,7 +2,6 @@ import util from 'util';
 import express, { Application } from 'express';
 import compression from 'compression';
 import cors from 'cors';
-import _get from 'lodash/get';
 
 import config from './config';
 import faviconMiddleware from './middlewares/favicon';
@@ -31,14 +30,14 @@ export class App {
     this.app.use(healthMiddleware());
     this.app.use(logAccess());
     this.app.use(appRoutes());
-    this.app.use(errorsMiddleware());
     this.app.use(errorNotFoundMiddleware());
+    this.app.use(errorsMiddleware());
   }
 
   public listen() {
-    const appEnv = _get(config, 'env', 'development');
-    const appName = _get(config, 'app.name', 'api');
-    const appPort = _get(config, 'app.port', 3000);
+    const appEnv = config.env ?? 'development';
+    const appName = config.app?.name ?? 'api';
+    const appPort = config.app?.port ?? 3000;
 
     return this.app.listen(appPort, () => {
       console.info(

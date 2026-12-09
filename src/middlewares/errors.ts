@@ -1,20 +1,19 @@
-import {
-  Router,
-  Request,
-  Response,
-  ErrorRequestHandler,
-  NextFunction,
-} from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import util from 'util';
-import _get from 'lodash/get';
 
-import { ResourceNotfound, BadRequest } from '@/utils/custom-errors';
+import { ResourceNotfound, BadRequest, Conflict } from '@/utils/custom-errors';
+import logger from '@/utils/logger';
+
+interface PgError extends Error {
+  code?: string;
+  detail?: string;
+}
 
 export const handleNotFound = (req: Request, res: Response) => {
   const err = res.locals.err ? res.locals.err : null;
   const errors = ['Not found'];
-  if (err && _get(err, 'message', null)) {
-    errors.push(_get(err, 'message', null));
+  if (err && err.message) {
+    errors.push(err.message);
   }
   res
     .status(404)
@@ -30,46 +29,76 @@ export const handleNotFound = (req: Request, res: Response) => {
 export const errorNotFoundMiddleware = (): Router =>
   Router().use(handleNotFound);
 
-export const handleBadRequest = (
-  err: ErrorRequestHandler,
-  req: Request,
-  res: Response
-) => {
+export const handleBadRequest = (err: Error, req: Request, res: Response) => {
   res
     .status(400)
     .send({
       code: 400,
       status: 'Error',
       message: util.format('Cannot process the request for %s', req.url),
-      errors: [_get(err, 'message', {})],
+      errors: [err.message || 'Bad request'],
     })
     .end();
 };
 
+export const handleConflict = (err: Error, req: Request, res: Response) => {
+  res
+    .status(409)
+    .send({
+      code: 409,
+      status: 'Error',
+      message: util.format('Conflict while processing %s', req.url),
+      errors: [err.message || 'Resource already exists'],
+    })
+    .end();
+};
+
+const mapDatabaseError = (err: PgError): Error | null => {
+  switch (err.code) {
+    case '23505':
+      return new Conflict('Resource already exists');
+    case '23503':
+      return new BadRequest('Referenced resource does not exist');
+    case '22P02':
+      return new BadRequest('Invalid input syntax');
+    default:
+      return null;
+  }
+};
+
 export const errorMiddlware =
-  () =>
-  (
-    err: ErrorRequestHandler,
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ) => {
+  () => (err: PgError, req: Request, res: Response, next: NextFunction) => {
     if (res.headersSent) return next(err);
-    switch (err.name) {
+
+    const mappedErr = mapDatabaseError(err) || err;
+
+    switch (mappedErr.name) {
       case ResourceNotfound.name:
-        res.locals.err = err;
+        res.locals.err = mappedErr;
         return handleNotFound(req, res);
       case BadRequest.name:
-        return handleBadRequest(err, req, res);
-      default:
-        res
+        return handleBadRequest(mappedErr, req, res);
+      case Conflict.name:
+        return handleConflict(mappedErr, req, res);
+      default: {
+        logger.error('Unhandled error', {
+          url: req.url,
+          method: req.method,
+          error: mappedErr.message,
+          stack: mappedErr.stack,
+        });
+        const isProduction = process.env.NODE_ENV === 'production';
+        return res
           .status(500)
           .send({
             code: 500,
             status: 'Error',
-            message: _get(err, 'message', {}),
+            message: isProduction
+              ? 'Internal server error'
+              : mappedErr.message || 'Internal server error',
           })
           .end();
+      }
     }
   };
 
