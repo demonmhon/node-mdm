@@ -1,20 +1,13 @@
-import {
-  Router,
-  Request,
-  Response,
-  ErrorRequestHandler,
-  NextFunction,
-} from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import util from 'util';
-import _get from 'lodash/get';
 
 import { ResourceNotfound, BadRequest } from '@/utils/custom-errors';
 
 export const handleNotFound = (req: Request, res: Response) => {
   const err = res.locals.err ? res.locals.err : null;
   const errors = ['Not found'];
-  if (err && _get(err, 'message', null)) {
-    errors.push(_get(err, 'message', null));
+  if (err && err.message) {
+    errors.push(err.message);
   }
   res
     .status(404)
@@ -30,30 +23,20 @@ export const handleNotFound = (req: Request, res: Response) => {
 export const errorNotFoundMiddleware = (): Router =>
   Router().use(handleNotFound);
 
-export const handleBadRequest = (
-  err: ErrorRequestHandler,
-  req: Request,
-  res: Response
-) => {
+export const handleBadRequest = (err: Error, req: Request, res: Response) => {
   res
     .status(400)
     .send({
       code: 400,
       status: 'Error',
       message: util.format('Cannot process the request for %s', req.url),
-      errors: [_get(err, 'message', {})],
+      errors: [err.message || {}],
     })
     .end();
 };
 
 export const errorMiddlware =
-  () =>
-  (
-    err: ErrorRequestHandler,
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ) => {
+  () => (err: Error, req: Request, res: Response, next: NextFunction) => {
     if (res.headersSent) return next(err);
     switch (err.name) {
       case ResourceNotfound.name:
@@ -67,7 +50,7 @@ export const errorMiddlware =
           .send({
             code: 500,
             status: 'Error',
-            message: _get(err, 'message', {}),
+            message: err.message || {},
           })
           .end();
     }

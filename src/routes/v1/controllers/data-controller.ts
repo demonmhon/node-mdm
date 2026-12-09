@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 
 import { ResourceNotfound, BadRequest } from '@/utils/custom-errors';
+import { asyncHandler } from '@/utils/async-handler';
 import * as collectionService from '../services/collection-service';
 import { transformCollectionItems } from '../transformers/collection-transformer';
 
@@ -21,15 +22,11 @@ export const getAll = (req: Request, res: Response) => {
   });
 };
 
-export const getById = async (req: Request, res: Response) => {
+export const getById = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id;
   if (!id) {
     throw new BadRequest();
   }
-  // const collection = collections.find((item) => item.id == id);
-  // if (collection) {
-  //   return res.send(collection);
-  // }
   const collection = await collectionService.getCollectionByKey(id);
 
   if (collection) {
@@ -43,6 +40,6 @@ export const getById = async (req: Request, res: Response) => {
     });
   }
   throw new ResourceNotfound(`Collection ${id} not found`);
-};
+});
 
 export default { getAll, getById };
